@@ -15,7 +15,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - WordPress plugin (`wordpress/webmcp-kit/`): settings page for administrators, read-only site search tool for classic and block themes, forms by CSS selector.
 - Static site template in English and Arabic (`template/`).
 - Blocked addresses are also read without the file extension and word by word at `.`, `_` and `-`, so `/admin.php`, `/admin_login`, `/cart.php`, `/register.php`, `/pay.php`, `/logout.php` and `/user/profile-edit` are refused as form targets.
-- The page check matches whole words (`/accounting-services/` and `/sessions/` are fine) and skips pages opened from disk (`file:`), so the template works from a folder such as `C:\Users\Administrator`.
+- The page check matches whole words (`/accounting-services/` and `/sessions/` are fine) and skips pages opened from disk (`file:`), so the template also works from a folder whose name holds a blocked word, such as the Windows user folder `Administrator`.
 - `formaction` and `formmethod` are checked on every submit button, including `<input type="image">` and buttons outside the form linked with `form="id"`. A button that changes the method is refused.
 - WordPress: tool attributes are removed by reading tags as a browser does, so `<form a=b"c data-webmcp=custom>` loses its marker. Every attribute that starts with `data-webmcp` or `tool` is removed.
 - Imperative tools return separate sentences for a search the browser rejected (no confirmation was asked) and for a call cancelled by the agent's `AbortSignal` (`RESULTS.rejected`, `RESULTS.aborted`).

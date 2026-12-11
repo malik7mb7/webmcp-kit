@@ -121,7 +121,7 @@ test("blocked words are found in file names and in words joined by . _ or -", ()
 
 test("pages are matched by whole words, and local file pages are not checked", () => {
   for (const url of [
-    "file:///C:/Users/Administrator/webmcp-kit/template/index.html",
+    "file:///D:/Administrator/webmcp-kit/template/index.html",
     "file:///home/admin/webmcp-kit/template/index.html",
     "https://conf.example/sessions/ai-agents/",
     "https://firm.example/accounting-services/contact/",
