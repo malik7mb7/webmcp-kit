@@ -6,7 +6,7 @@ export type Mode = "declarative" | "imperative";
 export const VERSION: string;
 export const LIMITS: Readonly<{ name: number; description: number; paramDescription: number; value: number }>;
 export const KINDS: Readonly<Record<Kind, { name: string; description: string }>>;
-export const RESULTS: Readonly<{ searched: string; submitted: string; handled: string; invalid: string; cancelled: string }>;
+export const RESULTS: Readonly<{ searched: string; submitted: string; handled: string; invalid: string; rejected: string; cancelled: string; aborted: string }>;
 
 export interface JsonSchema {
   type?: string;

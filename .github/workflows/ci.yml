@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest, macos-latest]
         node: [22, 24]
     steps:
       - uses: actions/checkout@v5
@@ -29,11 +29,12 @@ jobs:
       - run: npm run readme:check
 
   wordpress-plugin:
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
+        os: [ubuntu-latest, windows-latest]
         php: ["8.1", "8.2", "8.3", "8.4"]
     steps:
       - uses: actions/checkout@v5
@@ -45,4 +46,5 @@ jobs:
           extensions: mbstring
           coverage: none
       - run: for f in $(find wordpress -name '*.php'); do php -l "$f"; done
+        shell: bash
       - run: php wordpress/tests/run.php

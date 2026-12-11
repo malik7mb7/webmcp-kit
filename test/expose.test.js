@@ -172,7 +172,7 @@ test("imperative contact: Cancel, Escape and abort all send nothing", async () =
     if (how === "escape") dialog.dispatchEvent(new Event("cancel"));
     if (how === "abort") controller.abort();
     if (how === "close") dialog.close();
-    assert.equal(await pending, RESULTS.cancelled, how);
+    assert.equal(await pending, how === "abort" ? RESULTS.aborted : RESULTS.cancelled, how);
     assert.equal(form.submitted, 0, how);
   }
 });
@@ -181,7 +181,7 @@ test("imperative: an already aborted signal never opens the dialog", async () =>
   const { doc, form, tool } = await imperative(contactForm);
   const c = new AbortController();
   c.abort();
-  assert.equal(await tool.execute({ name: "A", email: "a@example.com", message: "m" }, { signal: c.signal }), RESULTS.cancelled);
+  assert.equal(await tool.execute({ name: "A", email: "a@example.com", message: "m" }, { signal: c.signal }), RESULTS.aborted);
   assert.equal(doc.querySelector("dialog"), null);
   assert.equal(form.submitted, 0);
 });
@@ -345,4 +345,48 @@ test("autoExpose: selector rows use the entry mode, then the form's data-webmcp-
     log: false,
   });
   assert.deepEqual(results.map((r) => r.mode), ["imperative", "declarative", "declarative"]);
+});
+
+test("each result says who stopped the call: the browser, the user or the agent", async () => {
+  assert.doesNotMatch(RESULTS.rejected, /confirmed/);
+  assert.doesNotMatch(RESULTS.aborted, /user/);
+  const { doc, h } = setup();
+  const f = h("form", { action: "/search", role: "search", "data-webmcp": "search" }, h("input", { name: "q", type: "search", required: true }), h("input", { name: "lang", required: true, readonly: true }));
+  doc.body.append(f);
+  const r = await exposeForm(f, { mode: "imperative" });
+  assert.equal(await r.tool.execute({ q: "hours" }), RESULTS.rejected);
+  assert.equal(f.submitted, 0);
+});
+
+test("two overlapping calls cannot register the same tool name", async () => {
+  const { doc, h } = setup();
+  const a = searchForm(h);
+  const b = searchForm(h);
+  doc.body.append(a, b);
+  const results = await Promise.all([exposeForm(a, { mode: "imperative" }), exposeForm(b, { mode: "imperative" })]);
+  assert.deepEqual(results.map((x) => x.ok), [true, false]);
+  assert.match(results[1].reason, /already uses the tool name "searchSite"/);
+  results[0].remove();
+  assert.equal((await exposeForm(b, { mode: "imperative" })).ok, true, "the name is free again after remove()");
+});
+
+test("a failed registration frees the tool name", async () => {
+  const { doc, h } = setup();
+  const a = searchForm(h);
+  doc.body.append(a);
+  const register = doc.modelContext.registerTool;
+  doc.modelContext.registerTool = async () => {
+    throw new Error("no");
+  };
+  assert.match((await exposeForm(a, { mode: "imperative" })).reason, /browser refused/);
+  doc.modelContext.registerTool = register;
+  assert.equal((await exposeForm(a, { mode: "imperative" })).ok, true);
+});
+
+test("options in a disabled optgroup are not offered", () => {
+  const { doc, h } = setup();
+  const f = h("form", { action: "/book", method: "post", "data-webmcp": "booking" },
+    h("select", { name: "room" }, h("option", { value: "a" }, "A"), h("optgroup", { label: "Closed", disabled: true }, h("option", { value: "b" }, "B")), h("optgroup", { label: "Open" }, h("option", { value: "c" }, "C"))));
+  doc.body.append(f);
+  assert.deepEqual(planForm(f).inputSchema.properties.room.anyOf.map((o) => o.const), ["a", "c"]);
 });

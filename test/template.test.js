@@ -28,6 +28,18 @@ for (const page of PAGES) {
     assert.ok(existsSync(resolve(ROOT, dirname(page.file), css)), css);
   });
 
+  test(`${page.file}: the page title is the one h1, before every other heading`, () => {
+    const { doc } = parseHtml(html);
+    const headings = doc.querySelectorAll("h1, h2, h3, h4, h5, h6");
+    assert.equal(doc.querySelectorAll("h1").length, 1);
+    assert.equal(headings[0].tagName, "H1");
+    assert.equal(headings[0].textContent.trim(), doc.querySelector("title").textContent.trim());
+  });
+
+  test(`${page.file}: text is formal (no colloquial loanwords)`, () => {
+    assert.doesNotMatch(html, /موبايل/);
+  });
+
   test(`${page.file}: every field has a label`, () => {
     const { doc } = parseHtml(html);
     for (const form of doc.querySelectorAll("form")) {

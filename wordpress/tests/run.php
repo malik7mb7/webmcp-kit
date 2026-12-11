@@ -363,6 +363,27 @@ check( 'strip_markers removes every tool attribute, also in tricky HTML', functi
 	same( null, WebMCP_Kit::strip_markers( null ) );
 } );
 
+check( 'strip_markers reads attributes the way a browser does', function () {
+	$cases = array(
+		// An unquoted value may hold a quote; the browser then sees real data-webmcp attributes.
+		'<form a=b"c data-webmcp=custom data-webmcp-name=x>'             => '<form a=b"c>',
+		'<form a=b\'c toolname=t>'                                       => '<form a=b\'c>',
+		// The quote never closes, so a browser drops this tag: there is no attribute to remove.
+		"<form title='x data-webmcp=contact>"                             => "<form title='x data-webmcp=contact>",
+		'<input data-webmcp-description="x"/>'                           => '<input/>',
+		'<form a = "1" data-webmcp = contact b>'                         => '<form a = "1" b>',
+		'<form toolparamtitle="x" tools="keep-no">'                      => '<form>',
+		// Text inside <style> and comments is not a tag; the tag after it is.
+		'<style><x title="</style><form data-webmcp=x>">'                => '<style><x title="</style><form>">',
+		'<!-- <x title=" --><form data-webmcp=x>">'                      => '<!-- <x title=" --><form>">',
+		'<p title="a > b">x</p><form data-webmcp>'                       => '<p title="a > b">x</p><form>',
+		'</p title=">"><form data-webmcp=x>'                             => '</p title=">"><form>',
+	);
+	foreach ( $cases as $in => $want ) {
+		same( $want, WebMCP_Kit::strip_markers( $in ), $in );
+	}
+} );
+
 check( 'post authors without unfiltered_html cannot save tool attributes', function () {
 	$GLOBALS['wp_test']['can'] = array( 'edit_posts' );
 	$slashed = addslashes( '<form data-webmcp="contact" data-webmcp-description="Say &quot;hi&quot;" method="post"><textarea name="m"></textarea></form>' );

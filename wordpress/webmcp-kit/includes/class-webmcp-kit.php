@@ -41,6 +41,11 @@ final class WebMCP_Kit {
 	const MARKER_ATTR_RE = '/(?:[\s\/]+|(?<=["\']))(?:data-webmcp[a-z0-9_-]*|toolname|tooldescription|toolautosubmit|toolparamdescription)(?:\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s"\'>]+)|(?=[\s\/>]))/i';
 	// One start tag; quoted values may contain ">".
 	const START_TAG_RE = '/<[a-z](?:"[^"]*"|\'[^\']*\'|[^\'">])*>/i';
+	// Attribute names that turn a form into a tool, now or in a later version of WebMCP.
+	const MARKER_NAME_RE = '/^(?:data-webmcp|tool)/';
+	// Elements whose content a browser reads as text, not as tags, until the matching end tag.
+	const RAW_TEXT_TAGS = array( 'script', 'style', 'xmp', 'iframe', 'noembed', 'noframes', 'noscript', 'textarea', 'title' );
+	const HTML_SPACE    = " \t\n\f\r";
 
 	/**
 	 * Main plugin file, for URLs.
@@ -70,8 +75,8 @@ final class WebMCP_Kit {
 	}
 
 	/**
-	 * Remove the attributes that turn forms into tools (data-webmcp*, toolname, tooldescription,
-	 * toolautosubmit, toolparamdescription) from HTML.
+	 * Remove the attributes that turn forms into tools (every name that starts with data-webmcp or
+	 * tool, such as toolname, tooldescription, toolautosubmit and toolparamdescription) from HTML.
 	 *
 	 * @param mixed $html HTML.
 	 * @return mixed
@@ -80,11 +85,168 @@ final class WebMCP_Kit {
 		if ( ! is_string( $html ) || '' === $html ) {
 			return $html;
 		}
+		// First pass: read tags and attributes as the HTML standard's tokenizer does, so that an
+		// unquoted value with a quote in it (a=b"c) cannot hide a real attribute. Second pass: the
+		// older pattern, which also removes marker-like text inside attribute values. Each pass only
+		// removes, so the result has no attribute that either reading finds.
 		return (string) preg_replace_callback(
 			self::START_TAG_RE,
 			static fn( array $m ): string => (string) preg_replace( self::MARKER_ATTR_RE, '', $m[0] ),
-			$html
+			self::strip_marker_attributes( $html )
 		);
+	}
+
+	/**
+	 * Remove marker attributes from every start tag, reading the HTML the way a browser does.
+	 *
+	 * @param string $html HTML.
+	 */
+	private static function strip_marker_attributes( string $html ): string {
+		$len    = strlen( $html );
+		$out    = '';
+		$copied = 0;
+		$i      = 0;
+		while ( $i < $len ) {
+			$lt = strpos( $html, '<', $i );
+			if ( false === $lt ) {
+				break;
+			}
+			$next = $html[ $lt + 1 ] ?? '';
+			if ( '!' === $next && '<!--' === substr( $html, $lt, 4 ) ) {
+				$i = self::comment_end( $html, $lt + 4 );
+				continue;
+			}
+			if ( '!' === $next || '?' === $next ) {
+				$i = self::after_char( $html, '>', $lt );
+				continue;
+			}
+			$end_tag = '/' === $next;
+			$name_at = $lt + ( $end_tag ? 2 : 1 );
+			if ( ! ctype_alpha( $html[ $name_at ] ?? '' ) ) {
+				// "</" followed by anything but a letter is a bogus comment; "<" alone is text.
+				$i = $end_tag ? self::after_char( $html, '>', $lt ) : $lt + 1;
+				continue;
+			}
+			list( $name, $remove, $i ) = self::read_tag( $html, $name_at );
+			if ( $end_tag ) {
+				continue;
+			}
+			foreach ( $remove as list( $from, $to ) ) {
+				$out   .= substr( $html, $copied, $from - $copied );
+				$copied = $to;
+			}
+			if ( 'plaintext' === $name ) {
+				break;
+			}
+			if ( in_array( $name, self::RAW_TEXT_TAGS, true ) ) {
+				$i = self::raw_text_end( $html, $i, $name );
+			}
+		}
+		return $out . substr( $html, $copied );
+	}
+
+	/**
+	 * Read one tag from its name to its ">". Returns the lower-case name, the byte ranges of the
+	 * marker attributes (each with the space or slash before it) and the offset after the tag.
+	 *
+	 * @param string $h  HTML.
+	 * @param int    $at Offset of the first letter of the tag name.
+	 */
+	private static function read_tag( string $h, int $at ): array {
+		$len  = strlen( $h );
+		$stop = self::HTML_SPACE . '/>';
+		$i    = $at + strcspn( $h, $stop, $at );
+		$name = strtolower( substr( $h, $at, $i - $at ) );
+		$out  = array();
+		$prev = $i;
+		while ( true ) {
+			// Before an attribute name: spaces, and slashes that do not end the tag, are skipped.
+			while ( $i < $len && ( false !== strpos( self::HTML_SPACE, $h[ $i ] ) || ( '/' === $h[ $i ] && '>' !== ( $h[ $i + 1 ] ?? '' ) ) ) ) {
+				++$i;
+			}
+			if ( $i >= $len ) {
+				return array( $name, $out, $len );
+			}
+			if ( '/' === $h[ $i ] ) {
+				++$i;
+			}
+			if ( '>' === $h[ $i ] ) {
+				return array( $name, $out, $i + 1 );
+			}
+			// The attribute name. Its first character may be "=".
+			$start = $i;
+			$i     = $i + 1 + strcspn( $h, self::HTML_SPACE . '/>=', $i + 1 );
+			$attr  = strtolower( substr( $h, $start, $i - $start ) );
+			$end   = $i;
+			$j     = $i + strspn( $h, self::HTML_SPACE, $i );
+			if ( $j < $len && '=' === $h[ $j ] ) {
+				$j = $j + 1 + strspn( $h, self::HTML_SPACE, $j + 1 );
+				$c = $h[ $j ] ?? '';
+				if ( '"' === $c || "'" === $c ) {
+					$end = self::after_char( $h, $c, $j + 1 );
+				} elseif ( '>' === $c ) {
+					$end = $j;
+				} else {
+					$end = $j + strcspn( $h, self::HTML_SPACE . '>', $j );
+				}
+				$i = $end;
+			}
+			if ( preg_match( self::MARKER_NAME_RE, $attr ) ) {
+				$out[] = array( $prev, $end );
+			}
+			$prev = $end;
+		}
+	}
+
+	/**
+	 * Offset after the next $char at or after $from, or the end of the string.
+	 *
+	 * @param string $h    HTML.
+	 * @param string $char One character.
+	 * @param int    $from Offset.
+	 */
+	private static function after_char( string $h, string $char, int $from ): int {
+		$at = strpos( $h, $char, $from );
+		return false === $at ? strlen( $h ) : $at + 1;
+	}
+
+	/**
+	 * Offset after a comment that starts at $i (just after "<!--").
+	 *
+	 * @param string $h HTML.
+	 * @param int    $i Offset.
+	 */
+	private static function comment_end( string $h, int $i ): int {
+		if ( '>' === ( $h[ $i ] ?? '' ) ) {
+			return $i + 1;
+		}
+		if ( '->' === substr( $h, $i, 2 ) ) {
+			return $i + 2;
+		}
+		$a = strpos( $h, '-->', $i );
+		$b = strpos( $h, '--!>', $i );
+		if ( false === $a && false === $b ) {
+			return strlen( $h );
+		}
+		return ( false === $b || ( false !== $a && $a < $b ) ) ? $a + 3 : $b + 4;
+	}
+
+	/**
+	 * Offset of the end tag that closes a raw text element such as <style>.
+	 *
+	 * @param string $h    HTML.
+	 * @param int    $i    Offset after the start tag.
+	 * @param string $name Lower-case tag name.
+	 */
+	private static function raw_text_end( string $h, int $i, string $name ): int {
+		while ( false !== ( $at = stripos( $h, '</' . $name, $i ) ) ) {
+			$c = $h[ $at + 2 + strlen( $name ) ] ?? '';
+			if ( '' === $c || false !== strpos( self::HTML_SPACE . '/>', $c ) ) {
+				return $at;
+			}
+			$i = $at + 1;
+		}
+		return strlen( $h );
 	}
 
 	/**

@@ -53,7 +53,9 @@ const RESULTS = Object.freeze({
   submitted: "The user confirmed and the form was submitted. The page shows the result.",
   handled: "The user confirmed. The page handles the form itself and shows whether it was sent.",
   invalid: "The user confirmed, but the browser found values it does not accept. Nothing was sent; the user can correct the form.",
+  rejected: "The browser found values it does not accept. Nothing was sent; the user can correct the form.",
   cancelled: "The user cancelled. Nothing was sent, and the form was put back as it was.",
+  aborted: "The call was cancelled. Nothing was sent, and the form was put back as it was.",
 });
 
 const NAME_RE = /^[A-Za-z][A-Za-z0-9_-]{0,29}$/;
@@ -64,10 +66,14 @@ const FIELD_TAGS = new Set(["input", "select", "textarea"]);
 const RTL_LANG_RE = /^(ar|fa|he|iw|ur|ps|sd|ckb|yi|dv)(-|$)/;
 
 // URL words of admin, login, account, cart, checkout and payment pages. A path segment or query
-// part is blocked when it equals one of BLOCKED_WORDS or starts with one of BLOCKED_PREFIXES.
+// part is cut into words at ".", "_" and "-" (so "admin.php", "admin_login" and "sign-in.php" are
+// read too). It is blocked when one word, or a run of up to three joined words, equals one of
+// BLOCKED_WORDS or BLOCKED_PREFIXES. Form addresses are stricter: a whole segment that starts with
+// one of BLOCKED_PREFIXES ("accounts", "login2") is blocked too.
 const BLOCKED_WORDS = new Set([
   "wp-admin", "wp-login.php", "admin", "administrator", "auth", "oauth", "sso", "logout", "log-out", "register", "signup",
   "sign-up", "sign_up", "registration", "cart", "basket", "payment", "pay", "billing", "lostpassword", "resetpass", "rp",
+  "profile-edit", "edit-profile", "edit-account",
   "حسابي", "الحساب", "الدفع", "السلة", "سلة-المشتريات", "تسجيل-الدخول", "تسجيل-الخروج", "إتمام-الطلب", "اتمام-الطلب", "الطلب",
 ]);
 const BLOCKED_PREFIXES = ["account", "my-account", "login", "log-in", "log_in", "signin", "sign-in", "sign_in", "checkout", "password", "lost-password", "reset-password", "session"];
@@ -152,10 +158,21 @@ function decode(part) {
   return text.normalize("NFC").toLowerCase();
 }
 
-function blockedToken(token) {
+const BLOCKED_WHOLE = new Set([...BLOCKED_WORDS, ...BLOCKED_PREFIXES]);
+
+function blockedToken(token, { prefixes }) {
   if (!token) return false;
-  if (BLOCKED_WORDS.has(token)) return true;
-  return BLOCKED_PREFIXES.some((p) => token.startsWith(p));
+  const bare = token.replace(/\.[a-z0-9]{1,5}$/, "");
+  if (BLOCKED_WHOLE.has(token) || BLOCKED_WHOLE.has(bare)) return true;
+  if (prefixes && BLOCKED_PREFIXES.some((p) => token.startsWith(p))) return true;
+  const words = token.split(/[._-]+/).filter(Boolean);
+  for (let i = 0; i < words.length; i++) {
+    for (let n = 1; n <= 3 && i + n <= words.length; n++) {
+      const run = words.slice(i, i + n);
+      if (["-", "_", ""].some((joint) => BLOCKED_WHOLE.has(run.join(joint)))) return true;
+    }
+  }
+  return false;
 }
 
 function pageUrl(doc) {
@@ -167,11 +184,14 @@ function pageUrl(doc) {
   }
 }
 
-/** True when the path (and, with `query`, the query string) of `url` belongs to an admin, login, account, cart or payment page. */
-function blockedUrl(url, { query = true } = {}) {
+/**
+ * True when the path (and, with `query`, the query string) of `url` belongs to an admin, login,
+ * account, cart or payment page. `prefixes` also blocks segments that start with a blocked word.
+ */
+function blockedUrl(url, { query = true, prefixes = true } = {}) {
   const parts = url.pathname.split("/").map(decode);
   if (query) for (const [k, v] of url.searchParams) parts.push(...`${k}/${v}`.split(/[/=&]/).map(decode));
-  return parts.some(blockedToken);
+  return parts.some((part) => blockedToken(part, { prefixes }));
 }
 
 function targetUrl(value, doc) {
@@ -180,6 +200,24 @@ function targetUrl(value, doc) {
   } catch {
     return null;
   }
+}
+
+/**
+ * Buttons that can change where or how the form is sent. form.elements leaves out
+ * <input type="image">, so the form's own descendants are searched too, and so are buttons
+ * elsewhere in the document that name the form with form="id".
+ */
+function submitButtons(form, doc) {
+  const found = new Set();
+  const add = (el) => {
+    const tag = lower(el?.tagName);
+    if ((tag === "button" || tag === "input") && (el.hasAttribute?.("formaction") || el.hasAttribute?.("formmethod"))) found.add(el);
+  };
+  for (const el of Array.from(form.elements ?? [])) add(el);
+  for (const el of Array.from(form.querySelectorAll?.("[formaction],[formmethod]") ?? [])) add(el);
+  const id = attr(form, "id");
+  if (id) for (const el of Array.from(doc?.querySelectorAll?.("[form]") ?? [])) if (el.getAttribute("form") === id) add(el);
+  return [...found];
 }
 
 function formFields(form) {
@@ -204,16 +242,20 @@ function checkFormSafety(form, doc = form?.ownerDocument, { allowCrossOrigin = f
   if (!form || lower(form.tagName) !== "form") return "not a form element";
   const method = lower(form.getAttribute("method") || "get").trim() || "get";
   if (method !== "get" && method !== "post") return `unsupported method "${cleanText(method, 20)}"`;
-  if (blockedUrl(pageUrl(doc), { query: false })) return "the page is an admin, login, account or payment page";
+  // A page opened from disk has a folder path, not a site address, so it is not checked.
+  const page = pageUrl(doc);
+  if (page.protocol !== "file:" && blockedUrl(page, { query: false, prefixes: false })) return "the page is an admin, login, account or payment page";
   const classes = attr(form, "class").split(/\s+/).filter(Boolean);
   if (classes.some((c) => BLOCKED_FORM_CLASS_RE.test(c))) return "the form is a login, account, cart or checkout form";
   const target = checkTarget(form.getAttribute("action"), doc, allowCrossOrigin);
   if (target) return target;
-  for (const el of Array.from(form.elements ?? [])) {
-    const tag = lower(el.tagName);
-    if ((tag === "button" || tag === "input") && el.hasAttribute?.("formaction")) {
+  for (const el of submitButtons(form, doc)) {
+    if (el.hasAttribute("formaction")) {
       const other = checkTarget(el.getAttribute("formaction"), doc, allowCrossOrigin);
       if (other) return `a submit button: ${other}`;
+    }
+    if (el.hasAttribute("formmethod") && (lower(el.getAttribute("formmethod")).trim() || "get") !== method) {
+      return "a submit button sends the form with another method";
     }
   }
   for (const el of formFields(form)) {
@@ -282,7 +324,7 @@ function visibleLabel(field, description) {
 
 function optionChoices(select) {
   return Array.from(select.options ?? [])
-    .filter((o) => !o.disabled && String(o.value) !== "")
+    .filter((o) => !o.disabled && !o.closest?.("optgroup")?.disabled && String(o.value) !== "")
     .map((o) => ({ const: String(o.value), title: cleanText(o.textContent || o.value, LIMITS.paramDescription) }));
 }
 
@@ -669,10 +711,10 @@ function confirmWithUser({ doc = globalThis.document, rows = [], lang, signal } 
 }
 
 /** Submit the form and report what really happened. */
-function submitAndReport(form, okResult) {
+function submitAndReport(form, okResult, invalidResult = RESULTS.invalid) {
   if (typeof form.checkValidity === "function" && !form.checkValidity()) {
     form.reportValidity?.();
-    return RESULTS.invalid;
+    return invalidResult;
   }
   if (typeof form.requestSubmit !== "function") {
     form.submit();
@@ -688,7 +730,7 @@ function submitAndReport(form, okResult) {
   } finally {
     form.removeEventListener("submit", spy);
   }
-  if (!seen) return RESULTS.invalid;
+  if (!seen) return invalidResult;
   return seen.defaultPrevented ? RESULTS.handled : okResult;
 }
 
@@ -828,7 +870,8 @@ async function exposeForm(form, options = {}) {
       const values = validateInput(plan, input);
       if (readOnly) {
         fillForm(plan, values);
-        return submitAndReport(form, RESULTS.searched);
+        // Nobody was asked to confirm a search, so the result must not say that someone did.
+        return submitAndReport(form, RESULTS.searched, RESULTS.rejected);
       }
       if (pending) throw new Error("A confirmation for this form is already open.");
       pending = true;
@@ -837,7 +880,8 @@ async function exposeForm(form, options = {}) {
       try {
         fillForm(plan, values);
         const ok = await confirm(summaryRows(plan, messagesFor(doc, options.lang)), { signal });
-        if (ok !== true || signal?.aborted) return RESULTS.cancelled;
+        if (signal?.aborted) return RESULTS.aborted;
+        if (ok !== true) return RESULTS.cancelled;
         const again = checkFormSafety(form, doc, safetyOptions);
         if (again) throw new Error(`The form can no longer be used as a tool: ${again}.`);
         sent = true;
@@ -849,14 +893,17 @@ async function exposeForm(form, options = {}) {
     },
   };
   const controller = new AbortController();
+  // Reserve the form and the name before waiting, so that an overlapping call sees them as taken.
+  exposedForms.add(form);
+  names.add(name);
   let handle;
   try {
     handle = await modelContext.registerTool(tool, { signal: controller.signal });
   } catch (error) {
+    exposedForms.delete(form);
+    names.delete(name);
     return refuse(`the browser refused the tool: ${cleanText(error?.message || error, 120)}`);
   }
-  exposedForms.add(form);
-  names.add(name);
   let stopWatching = () => {};
   let removed = false;
   const remove = () => {

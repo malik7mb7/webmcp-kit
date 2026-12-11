@@ -120,8 +120,14 @@ export class FakeElement extends FakeTarget {
   get options() {
     return this.descendants().filter((e) => e.tagName === "OPTION");
   }
+  // As in the HTML standard: <input type="image"> is left out, and fields elsewhere in the
+  // document that name this form with form="id" are included.
   get elements() {
-    return this.descendants().filter((e) => FORM_FIELDS.has(e.tagName.toLowerCase()));
+    const listed = (e) => FORM_FIELDS.has(e.tagName.toLowerCase()) && !(e.tagName === "INPUT" && (e.getAttribute("type") ?? "").toLowerCase() === "image");
+    const own = this.descendants().filter((e) => listed(e) && !e.hasAttribute("form"));
+    const id = this.id;
+    const linked = id && this.ownerDocument ? this.ownerDocument.querySelectorAll("[form]").filter((e) => listed(e) && e.getAttribute("form") === id) : [];
+    return [...own, ...linked];
   }
   get labels() {
     const out = [];
@@ -131,6 +137,8 @@ export class FakeElement extends FakeTarget {
     return out;
   }
   get form() {
+    const owner = this.getAttribute("form");
+    if (owner !== null && owner !== undefined) return this.ownerDocument?.querySelectorAll("form").find((f) => f.id === owner) ?? null;
     for (let p = this.parent; p; p = p.parent) if (p.tagName === "FORM") return p;
     return null;
   }

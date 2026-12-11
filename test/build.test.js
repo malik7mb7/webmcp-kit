@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import { build, buildClassic, SOURCE, TARGETS } from "../scripts/build.mjs";
+import { VERSION } from "../src/webmcp-kit.js";
 import { setup } from "./fake-dom.js";
 import { searchForm, contactForm } from "./fixtures.js";
 
@@ -73,4 +74,15 @@ test("classic script: WebMCPKitConfig adds selector forms; auto:false turns auto
   b.run();
   await new Promise((r) => setTimeout(r, 0));
   assert.equal(f2.hasAttribute("toolname"), false);
+});
+
+test("every copy of the version number matches package.json", () => {
+  const root = new URL("../", import.meta.url);
+  const read = (path) => readFileSync(new URL(path, root), "utf8");
+  const { version } = JSON.parse(read("package.json"));
+  assert.equal(VERSION, version, "src/webmcp-kit.js");
+  assert.match(read("wordpress/webmcp-kit/includes/class-webmcp-kit.php"), new RegExp(`const VERSION\\s+= '${version}';`));
+  assert.match(read("wordpress/webmcp-kit/webmcp-kit.php"), new RegExp(`\\* Version:\\s+${version}\\n`));
+  assert.match(read("wordpress/webmcp-kit/readme.txt"), new RegExp(`Stable tag: ${version}\\n`));
+  assert.match(read("CHANGELOG.md"), new RegExp(`## \\[${version}\\] - \\d{4}-\\d{2}-\\d{2}`));
 });
