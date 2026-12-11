@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>نشاط تجاري تجريبي</title>
+  <meta name="description" content="ابحث في الموقع، أو أرسل رسالة، أو اطلب حجزاً.">
+  <!-- Chrome origin trial: register your origin for WebMCP and paste the token here.
+  <meta http-equiv="origin-trial" content="YOUR_TOKEN">
+  -->
+  <link rel="stylesheet" href="../assets/style.css">
+  <link rel="alternate" hreflang="en" href="../">
+  <script src="../assets/webmcp-kit.js" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <a class="brand" href="./">نشاط تجاري تجريبي</a>
+    <nav aria-label="اللغة"><a href="../" lang="en" hreflang="en">English</a></nav>
+  </header>
+
+  <main>
+    <!-- Replace each form's action with your own handler. The forms work without JavaScript.
+         Tool descriptions stay in English: agents read them; the visitor reads the labels. -->
+
+    <section aria-labelledby="search-title">
+      <h2 id="search-title">البحث</h2>
+      <form action="/search" method="get" role="search" data-webmcp="search">
+        <label for="search-q">ابحث في الموقع</label>
+        <div class="row">
+          <input id="search-q" name="q" type="search" required maxlength="120"
+                 data-webmcp-description="Words to search for, in Arabic or English.">
+          <button type="submit">بحث</button>
+        </div>
+      </form>
+    </section>
+
+    <section aria-labelledby="contact-title">
+      <h2 id="contact-title">تواصل معنا</h2>
+      <form action="/contact" method="post" data-webmcp="contact">
+        <label for="contact-name">الاسم</label>
+        <input id="contact-name" name="name" type="text" required maxlength="100" autocomplete="name"
+               data-webmcp-description="The visitor's full name.">
+
+        <label for="contact-email">البريد الإلكتروني</label>
+        <input id="contact-email" name="email" type="email" required maxlength="200" autocomplete="email" dir="ltr"
+               data-webmcp-description="The visitor's email address.">
+
+        <label for="contact-topic">الموضوع</label>
+        <select id="contact-topic" name="topic" data-webmcp-description="Topic of the message.">
+          <option value="">اختر الموضوع</option>
+          <option value="question">استفسار عام</option>
+          <option value="quote">طلب عرض سعر</option>
+          <option value="support">دعم فني</option>
+        </select>
+
+        <label for="contact-message">الرسالة</label>
+        <textarea id="contact-message" name="message" required maxlength="2000" rows="5"
+                  data-webmcp-description="The message, in the visitor's language."></textarea>
+
+        <button type="submit">إرسال</button>
+      </form>
+    </section>
+
+    <section aria-labelledby="booking-title">
+      <h2 id="booking-title">طلب حجز</h2>
+      <form action="/booking" method="post" data-webmcp="booking">
+        <label for="booking-name">الاسم</label>
+        <input id="booking-name" name="name" type="text" required maxlength="100" autocomplete="name"
+               data-webmcp-description="The visitor's full name.">
+
+        <label for="booking-phone">رقم الموبايل</label>
+        <input id="booking-phone" name="phone" type="tel" required maxlength="20" autocomplete="tel" dir="ltr" pattern="\+?[0-9\u0660-\u0669\u06F0-\u06F9 ]{7,19}"
+               data-webmcp-description="Mobile number with country code, for example +962 79 123 4567.">
+
+        <fieldset>
+          <legend>الخدمة</legend>
+          <label><input type="radio" name="service" value="consultation" required data-webmcp-description="The service to book."> استشارة</label>
+          <label><input type="radio" name="service" value="follow-up"> زيارة متابعة</label>
+        </fieldset>
+
+        <div class="row">
+          <div>
+            <label for="booking-date">التاريخ</label>
+            <input id="booking-date" name="date" type="date" required data-webmcp-description="Date of the visit (YYYY-MM-DD).">
+          </div>
+          <div>
+            <label for="booking-time">الوقت</label>
+            <input id="booking-time" name="time" type="time" required min="09:00" max="17:00"
+                   data-webmcp-description="Time of the visit (HH:MM).">
+          </div>
+        </div>
+
+        <label for="booking-notes">ملاحظات (اختياري)</label>
+        <textarea id="booking-notes" name="notes" maxlength="500" rows="3"
+                  data-webmcp-description="Optional notes for the business."></textarea>
+
+        <button type="submit">طلب الحجز</button>
+      </form>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <p>يمكن لوكلاء الذكاء الاصطناعي في المتصفحات التي تدعم WebMCP استخدام هذه النماذج. قد يُجري الوكيل بحثًا في الموقع نيابةً عنك، أما نموذجا التواصل والحجز فيُملآن فقط، ولا يُرسَل منهما شيء حتى تراجعهما وتضغط الزر بنفسك.</p>
+  </footer>
+</body>
+</html>

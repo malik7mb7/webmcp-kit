@@ -1,0 +1,45 @@
+/* webmcp-kit site template. Plain CSS, no build step. */
+:root {
+  color-scheme: light dark;
+  --ink: #1d2433;
+  --muted: #5b6475;
+  --paper: #ffffff;
+  --line: #d5dae3;
+  --accent: #0b6e4f;
+  --agent: #1a5fb4;
+  font-family: system-ui, "Segoe UI", Tahoma, "Noto Sans Arabic", sans-serif;
+  line-height: 1.6;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --ink: #e8ebf1; --muted: #a9b1c1; --paper: #151a23; --line: #343c4b; --accent: #4cc38a; --agent: #7fb2ff; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; color: var(--ink); background: var(--paper); }
+.site-header, .site-footer, main { max-width: 44rem; margin: 0 auto; padding: 1rem 1.25rem; }
+.site-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--line); }
+.brand { font-weight: 700; color: inherit; text-decoration: none; }
+.site-footer { color: var(--muted); font-size: 0.9rem; border-top: 1px solid var(--line); }
+section { margin-block: 2rem; }
+form { display: grid; gap: 0.4rem; padding: 1rem; border: 1px solid var(--line); border-radius: 0.5rem; }
+label { font-weight: 600; margin-top: 0.4rem; }
+fieldset label { font-weight: 400; display: block; }
+input, select, textarea, button { font: inherit; padding: 0.5rem 0.6rem; border: 1px solid var(--line); border-radius: 0.35rem; background: transparent; color: inherit; width: 100%; }
+fieldset { border: 1px solid var(--line); border-radius: 0.35rem; }
+fieldset input { width: auto; }
+.row { display: flex; gap: 0.6rem; align-items: end; }
+.row > * { flex: 1; }
+.row > button { flex: 0 0 auto; width: auto; }
+button { background: var(--accent); color: #fff; border: 0; cursor: pointer; font-weight: 600; width: auto; justify-self: start; }
+:focus-visible { outline: 3px solid var(--agent); outline-offset: 2px; }
+
+/* While an agent fills a form (Chrome's declarative WebMCP pseudo-classes). */
+form:tool-form-active { outline: 2px dashed var(--agent); outline-offset: 4px; }
+button:tool-submit-active { box-shadow: 0 0 0 3px var(--agent); }
+
+/* Confirmation dialog shown by webmcp-kit in imperative mode. */
+dialog[data-webmcp-confirm] { max-width: 32rem; border: 1px solid var(--line); border-radius: 0.5rem; color: var(--ink); background: var(--paper); }
+dialog[data-webmcp-confirm]::backdrop { background: rgb(0 0 0 / 45%); }
+dialog[data-webmcp-confirm] dt { font-weight: 600; }
+dialog[data-webmcp-confirm] dd { margin: 0 0 0.6rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+dialog[data-webmcp-confirm] button { margin-inline-end: 0.5rem; }
+dialog[data-webmcp-confirm] button[value="cancel"] { background: transparent; color: var(--ink); border: 1px solid var(--line); }

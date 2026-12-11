@@ -1,0 +1,47 @@
+{
+  "name": "webmcp-kit",
+  "version": "0.1.0",
+  "description": "Expose a website's search, contact and booking forms as WebMCP tools for browser AI agents, with user confirmation and safe defaults. Library, WordPress plugin and site template.",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "author": "malik7mb7",
+  "homepage": "https://github.com/malik7mb7/webmcp-kit#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/malik7mb7/webmcp-kit.git"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test \"test/*.test.js\" \"scripts/*.test.mjs\" && php wordpress/tests/run.php",
+    "test:js": "node --test \"test/*.test.js\" \"scripts/*.test.mjs\"",
+    "test:php": "php wordpress/tests/run.php",
+    "build": "node scripts/build.mjs",
+    "build:check": "node scripts/build.mjs --check",
+    "readme:check": "node scripts/readme-check.mjs README.md"
+  },
+  "exports": {
+    ".": {
+      "types": "./src/webmcp-kit.d.ts",
+      "default": "./src/webmcp-kit.js"
+    }
+  },
+  "types": "./src/webmcp-kit.d.ts",
+  "files": [
+    "src/webmcp-kit.js",
+    "src/webmcp-kit.d.ts",
+    "dist/webmcp-kit.js"
+  ],
+  "keywords": [
+    "webmcp",
+    "ai-agents",
+    "forms",
+    "modelcontext",
+    "wordpress",
+    "accessibility",
+    "browser-agents",
+    "mcp"
+  ]
+}

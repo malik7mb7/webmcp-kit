@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Example Business</title>
+  <meta name="description" content="Search the site, send a message or request a booking.">
+  <!-- Chrome origin trial: register your origin for WebMCP and paste the token here.
+  <meta http-equiv="origin-trial" content="YOUR_TOKEN">
+  -->
+  <link rel="stylesheet" href="assets/style.css">
+  <link rel="alternate" hreflang="ar" href="ar/">
+  <script src="assets/webmcp-kit.js" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <a class="brand" href="./">Example Business</a>
+    <nav aria-label="Language"><a href="ar/" lang="ar" hreflang="ar">العربية</a></nav>
+  </header>
+
+  <main>
+    <!-- Replace each form's action with your own handler. The forms work without JavaScript. -->
+
+    <section aria-labelledby="search-title">
+      <h2 id="search-title">Search</h2>
+      <!-- Read-only (GET): an agent may fill it and open the results page. -->
+      <form action="/search" method="get" role="search" data-webmcp="search">
+        <label for="search-q">Search the site</label>
+        <div class="row">
+          <input id="search-q" name="q" type="search" required maxlength="120">
+          <button type="submit">Search</button>
+        </div>
+      </form>
+    </section>
+
+    <section aria-labelledby="contact-title">
+      <h2 id="contact-title">Contact us</h2>
+      <!-- Sends a message: an agent may only fill it in. The visitor checks it and presses Send. -->
+      <form action="/contact" method="post" data-webmcp="contact">
+        <label for="contact-name">Your name</label>
+        <input id="contact-name" name="name" type="text" required maxlength="100" autocomplete="name">
+
+        <label for="contact-email">Email</label>
+        <input id="contact-email" name="email" type="email" required maxlength="200" autocomplete="email">
+
+        <label for="contact-topic">Topic</label>
+        <select id="contact-topic" name="topic">
+          <option value="">Choose a topic</option>
+          <option value="question">General question</option>
+          <option value="quote">Price quote</option>
+          <option value="support">Support</option>
+        </select>
+
+        <label for="contact-message">Message</label>
+        <textarea id="contact-message" name="message" required maxlength="2000" rows="5"></textarea>
+
+        <button type="submit">Send</button>
+      </form>
+    </section>
+
+    <section aria-labelledby="booking-title">
+      <h2 id="booking-title">Request a booking</h2>
+      <!-- Sends a request: an agent may only fill it in. The visitor checks it and presses Send. -->
+      <form action="/booking" method="post" data-webmcp="booking">
+        <label for="booking-name">Your name</label>
+        <input id="booking-name" name="name" type="text" required maxlength="100" autocomplete="name">
+
+        <label for="booking-phone">Mobile number</label>
+        <input id="booking-phone" name="phone" type="tel" required maxlength="20" autocomplete="tel" pattern="\+?[0-9\u0660-\u0669\u06F0-\u06F9 ]{7,19}">
+
+        <fieldset>
+          <legend>Service</legend>
+          <label><input type="radio" name="service" value="consultation" required> Consultation</label>
+          <label><input type="radio" name="service" value="follow-up"> Follow-up visit</label>
+        </fieldset>
+
+        <div class="row">
+          <div>
+            <label for="booking-date">Date</label>
+            <input id="booking-date" name="date" type="date" required>
+          </div>
+          <div>
+            <label for="booking-time">Time</label>
+            <input id="booking-time" name="time" type="time" required min="09:00" max="17:00">
+          </div>
+        </div>
+
+        <label for="booking-notes">Notes (optional)</label>
+        <textarea id="booking-notes" name="notes" maxlength="500" rows="3"></textarea>
+
+        <button type="submit">Request booking</button>
+      </form>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <p>AI agents in browsers that support WebMCP can use these forms. An agent may run a site search for you. The contact and booking forms are only filled in: nothing is sent until you check them and press the button yourself.</p>
+  </footer>
+</body>
+</html>
